@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Mes activités</title>
+  <style>
+    :root{
+      --gap:.4rem; --pad:.4rem .6rem; --fs-btn:1rem; --fs-small:.9rem;
+    }
+    @media (max-width:480px){
+      :root{ --gap:.3rem; --pad:.32rem .5rem; --fs-btn:.95rem; --fs-small:.85rem; }
+    }
+    html, body { margin:0; padding:0; height:100%; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; }
+
+    /* Barre d’outils (masquable) */
+    .toolbar{
+      position:sticky; top:0; z-index:5;
+      display:flex; align-items:center; gap:var(--gap);
+      padding:.4rem; border-bottom:1px solid #eee; background:#fafafa;
+      white-space:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
+      transition:transform .25s ease;
+    }
+    .toolbar.hidden{ transform:translateY(-110%); }
+
+    .btn{
+      padding:var(--pad); border:1px solid #ddd; border-radius:.5rem;
+      background:#fff; cursor:pointer; font-size:var(--fs-btn); line-height:1; touch-action:manipulation;
+    }
+    .btn:active{ transform:scale(.98); }
+    .btn.arrow{ font-weight:700; font-size:calc(var(--fs-btn)+.05rem); }
+    .muted{ opacity:.75; font-size:var(--fs-small); }
+
+    .spacer{ flex:1; }
+    .wrap{ margin:0; padding:0; width:100%; }
+    iframe{
+      width:100%;
+      height:100vh;   /* fallback */
+      height:100dvh;  /* viewport dynamique (mobile) */
+      border:0; outline:0; display:block; box-shadow:none; background:#fff;
+    }
+    /* Très petits écrans: masquer le compteur pour garder la barre sur une seule ligne */
+    @media (max-width:360px){ #counter{ display:none; } }
+  </style>
+</head>
+<body>
+
+<!-- ========= CONFIG (remplace les URLs) ========= -->
+<script>
+  const WIDGETS = [
+    { url: "https://www.bookwidgets.com/play/8Xcf0Dac-iQAFcbjnngAAA/ZGZQKZ7/lesen-start-deu" },
+    { url: "https://www.bookwidgets.com/play/cXLp6NgA-iQAF0UjVngAAA/CGZRCCP/lesen-start-deu" },
+    { url: "https://www.bookwidgets.com/play/JJnpnhtE-iQAFXbe4ngAAA/AGZNHAR/lesen-start-deu" },
+    { url: "https://www.bookwidgets.com/play/RJBAmH7I-iQAEMXoTngAAA/LG2AQL9/lesen-start-deu" },
+    { url: "https://www.bookwidgets.com/play/y6ku3KBo-iQAEC35_HgAAA/UGZNBUT/lesen-start-deu" },
+    { url: "https://www.bookwidgets.com/play/oXO6quLH-iQAFJtvBngAAA/8GZQK8R/lesen-start-deu" },
+    { url: "https://www.bookwidgets.com/play/gTqklQ_3-iQAFE95dngAAA/NGZRENZ/lesen-start-deu" },
+    { url: "https://www.bookwidgets.com/play/KO02lru3-iQAFMXoTngAAA/7GZC97H/lesen-start-deu" }
+  ];
+</script>
+<!-- ============================================== -->
+
+<div class="toolbar" id="toolbar" aria-label="Contrôles">
+  <button class="btn arrow" id="prevBtn" aria-label="Previous">←</button>
+  <button class="btn arrow" id="nextBtn" aria-label="Next">→</button>
+  <div class="spacer"></div>
+  <span class="muted" id="counter" aria-live="polite">1 / 1</span>
+  <button class="btn" id="fsBtn" title="Plein écran">Full scr</button>
+</div>
+
+<div class="wrap">
+  <iframe id="stage" src="" frameborder="0" allowfullscreen loading="lazy"></iframe>
+</div>
+
+<script>
+  let index = 0, hideTimer = null, startX = null;
+  const stage   = document.getElementById('stage');
+  const toolbar = document.getElementById('toolbar');
+  const counter = document.getElementById('counter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const fsBtn   = document.getElementById('fsBtn');
+
+  function updateCounter(){ if(counter) counter.textContent = (index+1)+" / "+WIDGETS.length; }
+
+  function load(i){
+    if(!WIDGETS.length) return;
+    index = (i + WIDGETS.length) % WIDGETS.length; // boucle
+    const target = WIDGETS[index].url;
+    if(stage.src !== target) stage.src = target;
+    updateCounter();
+    stage.scrollIntoView({ behavior:'smooth', block:'start' });
+    scheduleHide();
+  }
+
+  prevBtn.addEventListener('click', () => load(index - 1));
+  nextBtn.addEventListener('click', () => load(index + 1));
+
+  // Plein écran (sans ouverture nouvel onglet)
+  fsBtn.addEventListener('click', () => {
+    const go = stage.requestFullscreen || stage.webkitRequestFullscreen || stage.mozRequestFullScreen || stage.msRequestFullscreen;
+    if (go) {
+      try { go.call(stage); }
+      catch(e){ alert("Plein écran non supporté par ce navigateur."); }
+    } else {
+      alert("Plein écran non supporté par ce navigateur.");
+    }
+  });
+
+  // Auto-hide de la barre
+  function showToolbar(){ toolbar.classList.remove('hidden'); scheduleHide(); }
+  function hideToolbar(){ toolbar.classList.add('hidden'); }
+  function scheduleHide(){
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(()=>{ hideToolbar(); }, 3000);
+  }
+
+  // Montrer la barre si l’utilisateur scrolle vers le haut
+  let lastScroll = window.scrollY;
+  addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if (y < lastScroll) showToolbar();
+    lastScroll = y;
+  }, { passive:true });
+
+  // Gestes swipe gauche/droite directement sur l’iframe (via les coords tactiles)
+  stage.addEventListener('touchstart', (e)=>{ startX = e.touches[0].clientX; }, {passive:true});
+  stage.addEventListener('touchend', (e)=>{
+    if (startX==null) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50){
+      if (dx > 0) load(index - 1); else load(index + 1);
+    }
+    startX = null;
+  }, {passive:true});
+
+  // Ajuster la hauteur à chaque changement de viewport
+  function setHeights(){ stage.style.height = '100dvh'; }
+  addEventListener('resize', setHeights);
+  addEventListener('orientationchange', setHeights);
+
+  // Init
+  setHeights();
+  load(0);
+  scheduleHide();
+</script>
+
+</body>
+</html>
